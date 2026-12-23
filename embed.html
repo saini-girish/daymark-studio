@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Host example</title>
+<daymark-planner></daymark-planner>
+<script src="extension/progress-art.js"></script><script src="extension/daymark.js"></script>
+<script>
+const widget=document.querySelector('daymark-planner')
+let state={courses:[{code:'BIO 200',name:'Biology',target:90,units:3,items:[{name:'Midterm',weight:30,grade:85}]}],tasks:[]}
+widget.load(state)
+widget.addEventListener('daymark-change',e=>{state=e.detail})
+widget.reviewSyllabus('BIO 200','Midterm 30%\nLabs 30%\nFinal exam 40%')
+</script>

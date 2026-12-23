@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"Daymark • Study planner pilot","version":"0.10.0","description":"Independent Chat2L companion demo. Explore sample grades or import a reviewed snapshot.","permissions":["sidePanel"],"side_panel":{"default_path":"index.html"},"action":{"default_title":"Open Daymark"},"background":{"service_worker":"open.js"}}

@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: daymark-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /healthz
+    numInstances: 1
