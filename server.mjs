@@ -22,7 +22,7 @@ async function init(){
  if(v.method)return
  pending.get(v.id)?.(v);pending.delete(v.id)
  })
- await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'daymark',version:'0.11.0'}})
+ await rpc('initialize',{protocolVersion:'2025-06-18',capabilities:{},clientInfo:{name:'daymark',version:'0.11.1'}})
  send({method:'notifications/initialized'})
  const {tools}=await rpc('tools/list',{})
  return async (key,args={})=>{
@@ -92,7 +92,7 @@ if(process.argv[1]===fileURLToPath(import.meta.url)){
  createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store');res.setHeader('X-Frame-Options','DENY')
  if(req.headers.host!==host){res.writeHead(403);return res.end()}
- if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(readFileSync(new URL('Daymark-Studio-v0.11.0.html',import.meta.url)))}
+ if(req.url==='/'&&req.method==='GET'){res.setHeader('Content-Type','text/html; charset=utf-8');return res.end(readFileSync(new URL('Daymark-Studio-v0.11.1.html',import.meta.url)))}
  if(req.url!=='/sync'||req.method!=='POST'||req.headers.origin!==base||req.headers['x-daymark']!=='1'||busy){res.writeHead(403);return res.end()}
  busy=true
  try{

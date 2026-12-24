@@ -596,7 +596,7 @@ function taskBoards(d,now,expanded){
     ${scheduled?'':`<input type="checkbox" data-key="done" aria-label="${task.done?'Reopen':'Complete'} ${esc(task.name)}" ${task.done?'checked':''}>`}
     <div class="grow"><div class="${task.done?'done':''}"><span class="task-name" data-inline="name" tabindex="0" title="Double-click to edit">${esc(task.name)}</span></div>
     ${date?`<small class="task-date">${esc(date)}</small>`:''}
-    ${scheduled?`<small class="task-date">Shows ${esc(revealLabel.format(task.showAt))}</small>`:`<p class="quiet private-note ${task.note?'':'empty-note'}" data-inline="note" tabindex="0" title="Double-click to edit">${esc(task.note||'Add description')}</p>${(task.sub||[]).map((sub,j)=>`<div class="private-sub"><input type="checkbox" aria-label="Complete ${esc(sub.name)}" data-key="private-sub" data-sub="${j}" ${sub.done?'checked':''}> <span data-inline="sub" data-sub="${j}" tabindex="0" title="Double-click to edit">${esc(sub.name)}</span></div>`).join('')}${nested?'':d.tasks.flatMap((child,ci)=>child.parentId&&child.parentId===task.id?[row({task:child,index:ci},isFutureTask(child,now),-1,true)]:[]).join('')}`}</div>
+    ${scheduled?`<small class="task-date">Shows ${esc(revealLabel.format(task.showAt))}</small>`:''}<p class="quiet private-note ${task.note?'':'empty-note'}" data-inline="note" tabindex="0" title="Double-click to edit">${esc(task.note||'Add description')}</p>${(task.sub||[]).map((sub,j)=>`<div class="private-sub"><input type="checkbox" aria-label="Complete ${esc(sub.name)}" data-key="private-sub" data-sub="${j}" ${sub.done?'checked':''}> <span data-inline="sub" data-sub="${j}" tabindex="0" title="Double-click to edit">${esc(sub.name)}</span></div>`).join('')}${nested?'':d.tasks.flatMap((child,ci)=>child.parentId&&child.parentId===task.id?[row({task:child,index:ci},isFutureTask(child,now),-1,true)]:[]).join('')}</div>
     ${position>=0?'<span class="task-grip" data-task-grip draggable="true" title="Drag to task centre to nest; edges to reorder" aria-hidden="true"><span class="task-dots"></span></span>':''}
     <details class="task-menu"><summary aria-label="Actions for ${esc(task.name)}"><span class="task-dots" aria-hidden="true"></span></summary>
      <div class="task-menu-panel"><button type="button" data-act="edit-task">Edit task</button>
@@ -858,7 +858,7 @@ class Planner extends HTMLElement{
  taskDropTarget(event){
   const row=event.target.closest('[data-task-reorder]')
   const task=row&&this.d.tasks[+row.dataset.t]
-  if(!task||task.id===this.taskDrag.id)return null;
+  if(!task||task.id===this.taskDrag.id||this.inlineEditing)return null;
   const direction=this.taskDropDirection(event,row);
   if(direction===0)return this.d.tasks.some(t=>t.parentId===this.taskDrag.id)?null:row;
   return task.group===this.taskDrag.group?row:null
@@ -923,14 +923,14 @@ class Planner extends HTMLElement{
   return new Set(Array.from(this.v.querySelectorAll('[data-task-fold][open]'),fold=>fold.dataset.taskFold))
  }
  refreshTaskBoards(expanded=this.expandedTaskFolds(),playSound=false){
-  if(this.inlineEditing){clearTimeout(this.taskTimer);this.taskTimer=setTimeout(()=>this.refreshTaskBoards(),1000);return}
+  if(this.inlineEditing){clearTimeout(this.taskTimer);this.taskTimer=setTimeout(()=>{if(this.inlineEditing)this.finishInline();this.refreshTaskBoards()},1000);return}
   const now=Date.now()
   this.q('#task-boards').innerHTML=taskBoards(this.d,now,expanded)
   this.summary(playSound,now)
   clearTimeout(this.taskTimer)
   this.nextTaskAt=this.d.tasks.reduce((next,task)=>isFutureTask(task,now)?Math.min(next,task.showAt):next,Infinity)
   if(Number.isFinite(this.nextTaskAt)){
-   this.taskTimer=setTimeout(()=>this.refreshTaskBoards(),Math.min(this.nextTaskAt-now,2147483647))
+   this.taskTimer=setTimeout(()=>this.inlineEditing?this.finishInline():this.refreshTaskBoards(),Math.min(this.nextTaskAt-now,2147483647))
   }
  }
  summary(playSound=false,now=Date.now()){
@@ -1115,6 +1115,7 @@ class Planner extends HTMLElement{
   const task=this.d.tasks[index]
   const due=task?taskDue(task,campusDate()):null
   const scheduled=task?isFutureTask(task,Date.now()):false
+  const originalShowAt=task?.showAt
   const show=scheduled?campusWallTime(task.showAt).split('T'):[campusDate(),'09:00']
   this.modal(task?'Edit task':'Add task',`<form class="task-editor" id="task-editor">
    <label>Task<input name="name" value="${esc(task?.name)}" required autofocus></label>
@@ -1132,7 +1133,7 @@ class Planner extends HTMLElement{
    <label>Notes<textarea name="note" rows="3">${esc(task?.note)}</textarea></label>
    <div class="flex between task-actions">
     ${task?'<button type="button" data-act="delete-task" class="task-delete">Delete task</button>':'<span></span>'}
-    <div class="flex"><button type="button" data-act="close">Cancel</button><button type="submit" class="primary">${task?'Update task':'Add task'}</button></div>
+    <div class="flex"><button type="button" data-act="close">${task?'Close':'Cancel'}</button><button type="submit" class="primary">${task?'Done':'Add task'}</button></div>
    </div></form>`)
   const form=this.q('#task-editor')
   const controls=form.elements
@@ -1148,28 +1149,36 @@ class Planner extends HTMLElement{
    this.q('dialog').close()
    this.commit()
   }
-  form.onsubmit=event=>{
-   event.preventDefault()
+  const saveTask=close=>{
    const err=message=>{this.q('dialog output').textContent=message}
    const values=Object.fromEntries(new FormData(form))
    const name=values.name.trim(),dueDate=values.dueDate,dueTime=values.dueTime
    if(!name)return err('Enter a task name.')
    if(dueTime&&!dueDate)return err('Choose a due date for that time.')
    const showAt=values.show!=='later'?null:
-    scheduled&&values.showDate===show[0]&&values.showTime===show[1]?task.showAt:campusInstant(values.showDate,values.showTime)
+    scheduled&&values.showDate===show[0]&&values.showTime===show[1]?originalShowAt:campusInstant(values.showDate,values.showTime)
    if(values.show==='later'&&showAt===null)return err('Choose a valid date and time in Toronto.')
    const result=task||{id:'task-'+crypto.randomUUID(),group,sub:[],done:false}
-   if(!task||dueDate!==(due?.date||'')||dueTime!==(due?.time||'')){
+   const before=JSON.stringify(result)
+   const currentDue=task?taskDue(task,campusDate()):null
+   const dateChanged=dueDate!==(currentDue?.date||'')||dueTime!==(currentDue?.time||'')
+   if(!task||dateChanged){
     result.dueDate=dueDate
     result.dueTime=dueTime
    }
    if(showAt!==null)result.showAt=showAt
    else delete result.showAt
-   if(task&&(result.name!==name||result.due!==values.source.trim()||dueDate!==(due?.date||'')||dueTime!==(due?.time||'')))result.edited=true
+   if(task&&(result.name!==name||result.due!==values.source.trim()||dateChanged))result.edited=true
    Object.assign(result,{name,due:values.source.trim(),note:values.note.trim()})
    if(!task)this.d.tasks.push(result)
-   this.q('dialog').close()
-   this.commit()
+   if(close){this.q('dialog').close();this.commit();return}
+   this.q('dialog output').textContent='Changes save automatically.'
+   if(before!==JSON.stringify(result)){this.refreshTaskBoards();this.updateCalendar();this.save()}
+  }
+  form.onsubmit=event=>{event.preventDefault();saveTask(true)}
+  if(task){
+   form.addEventListener('input',event=>{if(event.target!==controls.show)saveTask(false)})
+   form.addEventListener('change',()=>saveTask(false))
   }
   form.elements.name.focus()
  }
