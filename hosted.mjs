@@ -53,12 +53,12 @@ export function createHosted({publicUrl,fetcher=fetch,extraHosts=[],clock=Date.n
    else result=await r.json()
    if(!result||result.id!==id||result.error)throw error('Chat2L returned an invalid or unsuccessful response.');return result.result
   }
-  try{const init=await rpc('initialize',{protocolVersion:version,capabilities:{},clientInfo:{name:'Daymark',version:'0.10.0'}});version=init.protocolVersion||version;await rpc('notifications/initialized',{},true);let tools=[],cursor;do{const p=await rpc('tools/list',cursor?{cursor}:{});tools.push(...p.tools);cursor=p.nextCursor}while(cursor&&tools.length<300)
+  try{const init=await rpc('initialize',{protocolVersion:version,capabilities:{},clientInfo:{name:'Daymark',version:'0.11.0'}});version=init.protocolVersion||version;await rpc('notifications/initialized',{},true);let tools=[],cursor;do{const p=await rpc('tools/list',cursor?{cursor}:{});tools.push(...p.tools);cursor=p.nextCursor}while(cursor&&tools.length<300)
    return {call:async(key,args={})=>{const tool=tools.find(t=>t.name.toLowerCase().replace(/_/g,'').endsWith(key));if(!tool)throw error('Chat2L tool unavailable.');const proposed={objective:'Read selected course weights and upcoming tasks for Daymark.',...args};const schema=tool.inputSchema?.properties;const filtered=schema?Object.fromEntries(Object.entries(proposed).filter(([k])=>Object.hasOwn(schema,k))):proposed;const result=await rpc('tools/call',{name:tool.name,arguments:filtered});if(result.isError)throw error('Chat2L could not read this item.');return result.content?.filter(c=>c.type==='text').map(c=>c.text).join('\n')||''},close:async()=>{if(sessionId)try{const r=await request(MCP,{method:'DELETE',headers:{Authorization:'Bearer '+await access(s),'Mcp-Session-Id':sessionId,'MCP-Protocol-Version':version}});await r.body?.cancel()}catch{}}}
   }catch(e){throw e}
  }
- const html=readFileSync(new URL('./Daymark-Studio-v0.10.0.html',import.meta.url),'utf8').replace('<title>','<meta name="daymark-hosted" content="1"><title>')
- const syncInstaller=readFileSync(new URL('./downloads/Daymark-Sync-v0.2.1.zip',import.meta.url))
+ const html=readFileSync(new URL('./Daymark-Studio-v0.11.0.html',import.meta.url),'utf8').replace('<title>','<meta name="daymark-hosted" content="1"><title>')
+ const syncInstaller=readFileSync(new URL('./downloads/Daymark-Sync-v0.2.2.zip',import.meta.url))
  function send(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(obj))}
  function redirect(res,path){res.writeHead(303,{Location:path});res.end()}
  function setCookie(res,id,age){res.setHeader('Set-Cookie',`${cookie}=${id}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${age}${secure?'; Secure':''}`)}
@@ -71,8 +71,8 @@ export function createHosted({publicUrl,fetcher=fetch,extraHosts=[],clock=Date.n
   try{
    if(req.method==='GET'&&u.pathname==='/healthz')return send(res,200,{ok:true})
    if(req.method==='GET'&&u.pathname==='/'){res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(html)}
-   if(req.method==='GET'&&u.pathname==='/downloads/Daymark-Sync-v0.2.1.zip'){
-    res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Daymark-Sync-v0.2.1.zip"'})
+   if(req.method==='GET'&&['/downloads/Daymark-Sync-v0.2.1.zip','/downloads/Daymark-Sync-v0.2.2.zip'].includes(u.pathname)){
+    res.writeHead(200,{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="Daymark-Sync-v0.2.2.zip"'})
     return res.end(syncInstaller)
    }
    if(req.method==='GET'&&u.pathname==='/session')return send(res,200,{connected:!!s?.auth,workspace:s?.auth?s.workspace:null})

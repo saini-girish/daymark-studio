@@ -32,9 +32,11 @@ if(hosted){
  }
 }
 planner.start()
+// Commit pending inline text before navigation or reload.
+window.addEventListener('pagehide',()=>planner.finishInline?.())
 window.addEventListener('daymark-onq-auto',e=>{let raw,status='error';try{if(typeof e.detail!=='string'||e.detail.length>8000000)return;raw=JSON.parse(e.detail);status=planner.receiveAutoOnq(raw)}catch(err){planner.q('#msg').textContent='Daymark Sync: '+err.message}if(raw)window.dispatchEvent(new CustomEvent('daymark-onq-ack',{detail:JSON.stringify({at:raw.at,status})}))})
 // Apply queued, already-approved imports only once the editor has closed. No manual JSON needed.
-setInterval(()=>{const s=planner.pendingOnq;if(s&&planner.d.onqAutoBinding===s.binding&&!planner.q('dialog')?.open&&!planner.v.activeElement?.matches('input,textarea,select')){try{planner.receiveAutoOnq(s)}catch(e){planner.q('#msg').textContent='Daymark Sync: '+e.message}}},1500)
+setInterval(()=>{const s=planner.pendingOnq;if(s&&planner.d.onqAutoBinding===s.binding&&!planner.inlineEditing&&!planner.q('dialog')?.open&&!planner.v.activeElement?.matches('input,textarea,select')){try{planner.receiveAutoOnq(s)}catch(e){planner.q('#msg').textContent='Daymark Sync: '+e.message}}},1500)
 window.addEventListener('daymark-onq-snapshot',e=>{try{if(typeof e.detail!=='string'||e.detail.length>8000000)return;planner.reviewOnq(JSON.parse(e.detail))}catch(err){planner.q('#msg').textContent='Daymark Sync: '+err.message}})
 if(hosted){
  const result=new URL(location.href).searchParams.get('chat2l')

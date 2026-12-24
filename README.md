@@ -1,3 +1,21 @@
+# Daymark Studio v0.11.0 — Task editing and nesting
+
+- Double-click task names, descriptions and checklist text; F2 also opens the editor. Enter saves a single line, Ctrl/Cmd+Enter saves a description, Escape cancels, and clicking away saves. Blank task/checklist names are not saved.
+- Drag a top-level open task using its handle onto the centre of another open task to nest it. Drop at the top or bottom edge to reorder within a board. The outline means nest; the line means reorder. A parent with nested full tasks cannot be nested again (one nesting level). Existing checklists remain intact. The child retains its original group, date, details, completion, ID and course/sync links. Its menu can promote it back to the top level. Deleting a parent promotes its nested full tasks instead of deleting them.
+- Progress counts nested tasks as part of their parent, rather than as separate top-level segments. Calendar deadlines remain independent. Export a backup before updating. Keep the same hosted URL and Chrome profile.
+- Daymark Sync v0.2.2 is bundled and independent of Chat2L. The extension reads selected, visible onQ pages using the signed-in user's normal browser session. No school password or session token extraction is required; course documents currently sync as links and available syllabus text, not a full searchable document index. Released grades are matched conservatively and manual marks preserved. An optional experimental read-only grade API uses documented current-user GET routes in the signed-in onQ tab, without exporting credentials. It falls back to the visible grade page when the API is unavailable. API grades without visible weights require review. A full registered Brightspace OAuth integration is not implemented.
+
+## Update existing Render service
+
+1. Export your workspace in Daymark. Keep it off GitHub.
+2. Download the current public GitHub repository as ZIP or clone it. Create a backup branch. Overlay this release's files at the repository root, including the `extension/` and `downloads/` folders, then inspect the diff; do not overwrite newer changes you need. Remove the old generated `Daymark-Studio-v0.10.0.html` only after confirming the new build works.
+3. With Node 22+, run `npm run build` and `npm test`. Commit the reviewed changes and push to the branch used by Render. On Render, open the existing daymark-studio service and deploy the new commit (Manual Deploy > Deploy latest commit if auto-deploy is off). Do not create a new service.
+4. Reload your existing Daymark URL, verify your workspace and test editing, nesting, reordering and onQ sync. Publish a GitHub release with tag `v0.11.0` only after testing the deployment. This ZIP is a source release candidate, not a published deployment.
+
+The separate ChatGPT-hosted private site has its own data and code. This Render package cannot update that site automatically.
+
+---
+
 # Daymark Studio Render update
 
 First launch opens with an empty workspace. Choose courses offers three setup options:
@@ -34,7 +52,7 @@ Run `npm test` (Node 22+) for the grade/transcript, local mock connector and hos
 
 # Daymark Studio · independent pilot
 
-Open Daymark-Studio-v0.10.0.html in current Chrome for the offline planner. Choose courses changes visibility. Course colours follow the current weighted grade. Edit unit goals changes both milestones. Theme, dark mode, order and edits save in this browser profile, subject to browser storage. Keep the file in place and export backups before moving or replacing it. Imported data stays in this browser. Use a fresh profile for presentations.
+Open Daymark-Studio-v0.11.0.html in current Chrome for the offline planner. Choose courses changes visibility. Course colours follow the current weighted grade. Edit unit goals changes both milestones. Theme, dark mode, order and edits save in this browser profile, subject to browser storage. Keep the file in place and export backups before moving or replacing it. Imported data stays in this browser. Use a fresh profile for presentations.
 
 ## Local Chat2L prototype
 

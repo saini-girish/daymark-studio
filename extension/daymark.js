@@ -367,6 +367,22 @@ function visibleCourseOrder(data){
  }
  return rows.map(row=>row.index)
 }
+// Keep nested tasks as full records: IDs, deadlines, course links and sync keys survive.
+function normalizeTaskParents(tasks){
+ const ids=new Map(tasks.map(t=>[t.id,t]));
+ const parents=new Map(tasks.map(t=>[t.id,t.parentId]));
+ for(const t of tasks){if(t.parentId&&(!ids.has(t.parentId)||t.parentId===t.id||parents.get(t.parentId)))delete t.parentId}
+}
+function nestTask(tasks,sourceId,targetId){
+ const source=tasks.find(t=>t.id===sourceId),target=tasks.find(t=>t.id===targetId);
+ if(!source||!target||source===target||target.parentId||tasks.some(t=>t.parentId===sourceId))return false;
+ source.parentId=target.id;return true;
+}
+function taskFraction(task,tasks,now){
+ const children=tasks.filter(t=>t.parentId&&t.parentId===task.id&&!isFutureTask(t,now));
+ const parts=[...(task.sub||[]).map(s=>s.done?1:0),...children.map(t=>taskFraction(t,tasks,now))];
+ return task.done?1:parts.length?parts.reduce((a,b)=>a+b,0)/parts.length:0;
+}
 function prefs(d){
  if(!Object.hasOwn(courseOrders,d.courseOrder))d.courseOrder='custom'
  if(/^(Ride|Walk) home · (Man|Woman)$/.test(d.theme)){if(!d.avatar&&d.theme.endsWith('Woman'))d.avatar={hairStyle:'Long',hair:'#553740',top:'#d8876c'};d.theme='Walk home'}
@@ -381,6 +397,7 @@ function prefs(d){
   if(!task.id)task.id='task-'+crypto.randomUUID()
   if(!taskGroups.some(({group})=>group===task.group))task.group=task.course?0:2
  })
+ normalizeTaskParents(d.tasks)
  if(['Temple escape','Broomstick chase','Night vigilante','Pirate voyage'].includes(d.theme))d.theme='Forest hike'
  if(!themes.includes(d.theme))d.theme=themes[0]
  if(!Array.isArray(d.goals)||d.goals.length!==2||!d.goals.every(Number.isFinite)||d.goals[0]<=0||d.goals[0]>=d.goals[1])d.goals=[90,120]
@@ -405,6 +422,8 @@ const extra=`
 .task-dragging{opacity:.55}
 .paint .task[data-task-drop="before"]{box-shadow:0 -2px var(--accent)}
 .paint .task[data-task-drop="after"]{box-shadow:0 2px var(--accent)}
+.paint .task[data-task-drop="inside"]{outline:2px dashed var(--accent);background:var(--soft)}
+.nested-task{margin-left:6px;padding-left:8px;border-left:2px solid var(--line)}[data-inline]{cursor:text;overflow-wrap:anywhere}[data-inline]:focus-visible{outline:1px solid var(--purple)}.empty-note{font-size:11px;opacity:.55;margin:2px 0}.inline-editor{width:100%;min-width:0;background:var(--paper)!important;border:1px solid var(--purple)!important;padding:4px!important;resize:vertical}
 .task-editor{display:grid;gap:12px}.task-editor label{display:grid;gap:4px}.task-editor fieldset{border:1px solid var(--line);border-radius:12px;min-width:0;padding:8px 12px 12px;margin:0}.task-editor fieldset[hidden]{display:none}.task-editor legend{font-size:14px;color:var(--ink);padding:0 4px}.task-editor input,.task-editor textarea,.task-editor select{box-sizing:border-box;width:100%;margin:0}.task-date-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px}.task-delete{color:#b62735}.task-actions{margin-top:2px}:host([dark]) .task-delete{color:#ffa1aa}
 
 .section h2.title{font:500 42px Georgia,serif;letter-spacing:-1.8px}.hero{background:var(--soft);border-radius:20px;position:relative;overflow:hidden;margin-bottom:18px}.hero canvas{position:absolute;right:0;width:65%;height:100%;image-rendering:pixelated;mask-image:linear-gradient(90deg,transparent,black 32%)}.hero>div{padding:23px 28px;position:relative;width:43%}.hero select{padding:6px;font-size:13px}.hero strong{font-size:38px;letter-spacing:-2px}.hero .bar{height:12px;background:#90b4d540;mask-image:repeating-linear-gradient(90deg,black 0 4.4%,transparent 4.4% 5%)}.hero .bar i{background:var(--race)}.boards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.paint{background:color-mix(in srgb,var(--accent) 12%,var(--paper));border-radius:19px;padding:18px;min-width:0}.paint .task{gap:5px;border-bottom:1px solid color-mix(in srgb,var(--accent) 15%,transparent);padding:7px 0;margin:0;align-items:baseline}.paint .task input{padding:3px}.paint input[type=checkbox],article input[type=checkbox]{accent-color:var(--accent)}.paint .x,.paint .plain{color:color-mix(in srgb,var(--accent) 75%,var(--ink))}.paint .plain{background:var(--paper);border-radius:50%;width:30px;height:30px}.paint small input{color:inherit}.paint .grow>input{font-weight:600}.paint .grow{min-width:0}.paint .badge{background:var(--paper)}.paint .task .x{font-weight:400}.paint details{margin:12px 0 0}.paint summary{font-size:13px}article{background:color-mix(in srgb,var(--accent) 4%,var(--paper));border-color:color-mix(in srgb,var(--accent) 24%,var(--line))}article .score{background:color-mix(in srgb,var(--accent) 12%,var(--paper))}article .score b,article .plain{color:color-mix(in srgb,var(--accent) 72%,var(--ink))}.swatch{width:33px;height:33px;border:0;background:none;padding:2px;cursor:pointer}.paint input[type=checkbox]{flex-shrink:0}.logo{color:var(--purple);font-size:30px}.quiet{font-size:13px;color:var(--dim)}.boards:empty:after{content:'Choose courses or add a course below.'} @media(max-width:950px){.boards{grid-template-columns:repeat(2,minmax(0,1fr))}.hero>div{width:54%;padding:17px}.hero canvas{width:58%}}@media(max-width:620px){.boards{grid-template-columns:1fr}.hero{display:flex;flex-direction:column-reverse}.hero canvas{position:static;width:100%;height:auto;mask-image:none}.hero>div{width:100%;padding:12px 18px}.section h2.title{font-size:32px}.paint{padding:15px}.hero strong{font-size:30px}}
@@ -554,7 +573,7 @@ function orderedTaskRows(d,group,today){
  const order=d.taskOrders?.[group]
  const ids=order?.mode==='custom'?order.ids:[]
  const ranks=new Map(ids.map((id,index)=>[id,index]))
- return d.tasks.flatMap((task,index)=>task.group===group?[{task,index,due:taskDue(task,today)}]:[])
+ return d.tasks.flatMap((task,index)=>task.group===group&&!task.parentId?[{task,index,due:taskDue(task,today)}]:[])
   .sort((a,b)=>{
    const rankDifference=(ranks.get(a.task.id)??ids.length)-(ranks.get(b.task.id)??ids.length)
    if(rankDifference)return rankDifference
@@ -570,18 +589,18 @@ function taskBoards(d,now,expanded){
   const future=rows.filter(({task})=>isFutureTask(task,now)).sort((a,b)=>a.task.showAt-b.task.showAt)
   const active=rows.filter(({task})=>isActiveTask(task,now))
   const done=rows.filter(({task})=>task.done)
-  function row({task,index},scheduled=false,position=-1){
+  function row({task,index},scheduled=false,position=-1,nested=false){
    const due=Object.hasOwn(task,'dueDate')?taskDue(task):null
    const date=due?shortTaskDate.format(Date.parse(due.date))+(due.time?' · '+shortTaskTime.format(Date.parse(due.date+'T'+due.time+'Z')):''):task.due
-   return `<div class="task private-task" data-t="${index}" ${position>=0?'data-task-reorder':''}>
+   return `<div class="task private-task ${nested?'nested-task':''}" data-t="${index}" ${position>=0?'data-task-reorder':''}>
     ${scheduled?'':`<input type="checkbox" data-key="done" aria-label="${task.done?'Reopen':'Complete'} ${esc(task.name)}" ${task.done?'checked':''}>`}
-    <div class="grow"><div class="${task.done?'done':''}"><span class="task-name">${esc(task.name)}</span></div>
+    <div class="grow"><div class="${task.done?'done':''}"><span class="task-name" data-inline="name" tabindex="0" title="Double-click to edit">${esc(task.name)}</span></div>
     ${date?`<small class="task-date">${esc(date)}</small>`:''}
-    ${scheduled?`<small class="task-date">Shows ${esc(revealLabel.format(task.showAt))}</small>`:`${task.note?`<p class="quiet private-note">${esc(task.note)}</p>`:''}${(task.sub||[]).map((sub,j)=>`<label class="private-sub"><input type="checkbox" data-key="private-sub" data-sub="${j}" ${sub.done?'checked':''}> <span>${esc(sub.name)}</span></label>`).join('')}`}</div>
-    ${position>=0&&active.length>1?'<span class="task-grip" data-task-grip draggable="true" title="Drag to reorder" aria-hidden="true"><span class="task-dots"></span></span>':''}
+    ${scheduled?`<small class="task-date">Shows ${esc(revealLabel.format(task.showAt))}</small>`:`<p class="quiet private-note ${task.note?'':'empty-note'}" data-inline="note" tabindex="0" title="Double-click to edit">${esc(task.note||'Add description')}</p>${(task.sub||[]).map((sub,j)=>`<div class="private-sub"><input type="checkbox" aria-label="Complete ${esc(sub.name)}" data-key="private-sub" data-sub="${j}" ${sub.done?'checked':''}> <span data-inline="sub" data-sub="${j}" tabindex="0" title="Double-click to edit">${esc(sub.name)}</span></div>`).join('')}${nested?'':d.tasks.flatMap((child,ci)=>child.parentId&&child.parentId===task.id?[row({task:child,index:ci},isFutureTask(child,now),-1,true)]:[]).join('')}`}</div>
+    ${position>=0?'<span class="task-grip" data-task-grip draggable="true" title="Drag to task centre to nest; edges to reorder" aria-hidden="true"><span class="task-dots"></span></span>':''}
     <details class="task-menu"><summary aria-label="Actions for ${esc(task.name)}"><span class="task-dots" aria-hidden="true"></span></summary>
      <div class="task-menu-panel"><button type="button" data-act="edit-task">Edit task</button>
-      ${position<0?'':`<button type="button" data-act="task-up" ${position===0?'disabled':''}>Move up</button><button type="button" data-act="task-down" ${position===active.length-1?'disabled':''}>Move down</button>`}
+      ${nested?'<button type="button" data-act="promote-task">Move to top level</button>':''}${position<0?'':`<button type="button" data-act="task-up" ${position===0?'disabled':''}>Move up</button><button type="button" data-act="task-down" ${position===active.length-1?'disabled':''}>Move down</button>`}
      </div></details></div>`
   }
   function fold(key,label,list,scheduled){
@@ -701,7 +720,9 @@ class Planner extends HTMLElement{
   const button=e.target.closest('button[data-act]')
   if(button)this.action(button.dataset.act,button)
  })
+ this.v.addEventListener('dblclick',e=>{const field=e.target.closest('[data-inline]');if(field){e.preventDefault();this.inlineEdit(field)}})
  this.v.addEventListener('keydown',e=>{
+  if(e.key==='F2'&&e.target.matches('[data-inline]')){e.preventDefault();this.inlineEdit(e.target);return}
   const menu=e.target.closest('.task-menu[open]')
   if(menu&&e.key==='Escape'){
    e.preventDefault()
@@ -742,7 +763,7 @@ class Planner extends HTMLElement{
    if(row){
     event.preventDefault()
     event.dataTransfer.dropEffect='move'
-    row.dataset.taskDrop=this.taskDropDirection(event,row)<0?'before':'after'
+    row.dataset.taskDrop=this.taskDropDirection(event,row)===0?'inside':this.taskDropDirection(event,row)<0?'before':'after'
    }
   }else if(event.target.closest('article'))event.preventDefault()
  })
@@ -753,7 +774,9 @@ class Planner extends HTMLElement{
    this.clearTaskDrag()
    if(!row||index<0)return
    event.preventDefault()
-   this.moveTask(index,this.taskDropDirection(event,row),+row.dataset.t)
+   const direction=this.taskDropDirection(event,row),target=this.d.tasks[+row.dataset.t];
+   if(direction===0){if(nestTask(this.d.tasks,this.d.tasks[index].id,target.id)){this.refreshTaskBoards();this.updateCalendar();this.save()}}
+   else if(target.group===this.d.tasks[index].group)this.moveTask(index,direction,+row.dataset.t)
    return
   }
   const article=event.target.closest('article')
@@ -835,11 +858,31 @@ class Planner extends HTMLElement{
  taskDropTarget(event){
   const row=event.target.closest('[data-task-reorder]')
   const task=row&&this.d.tasks[+row.dataset.t]
-  return task&&task.group===this.taskDrag.group&&task.id!==this.taskDrag.id?row:null
+  if(!task||task.id===this.taskDrag.id)return null;
+  const direction=this.taskDropDirection(event,row);
+  if(direction===0)return this.d.tasks.some(t=>t.parentId===this.taskDrag.id)?null:row;
+  return task.group===this.taskDrag.group?row:null
  }
  taskDropDirection(event,row){
   const bounds=row.getBoundingClientRect()
-  return event.clientY<bounds.top+bounds.height/2?-1:1
+  const y=(event.clientY-bounds.top)/Math.max(bounds.height,1);
+  return y<.22?-1:y>.78?1:0
+ }
+ inlineEdit(field){
+  if(this.inlineEditing)return;
+  const task=this.d.tasks[+field.closest('[data-t]').dataset.t],kind=field.dataset.inline;
+  const sub=kind==='sub'?task.sub[+field.dataset.sub]:null;
+  const original=kind==='sub'?sub.name:task[kind]||'';
+  const editor=document.createElement(kind==='note'?'textarea':'input');
+  editor.className='inline-editor';editor.value=original;editor.setAttribute('aria-label',kind==='note'?'Task description':kind==='sub'?'Subtask name':'Task name');if(kind==='note')editor.rows=3;
+  this.inlineEditing=true;field.replaceWith(editor);let finished=false;
+  const finish=save=>{if(finished)return;finished=true;this.inlineEditing=false;this.finishInline=null;
+   const value=editor.value.trim();if(save&&(value||kind==='note')&&value!==original){if(sub)sub.name=value;else{task[kind]=value;if(kind==='name')task.edited=true}this.save()}
+   this.refreshTaskBoards();this.updateCalendar();
+   if(this.pendingOnq&&this.d.onqAutoBinding&&!this.q('dialog')?.open)this.applyAutoOnq(this.pendingOnq);
+  };
+  editor.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(false)}else if(e.key==='Enter'&&(kind!=='note'||e.metaKey||e.ctrlKey)){e.preventDefault();finish(true)}});
+  editor.addEventListener('blur',()=>finish(true),{once:true});this.finishInline=()=>finish(true);editor.focus();editor.select();
  }
  clearTaskDrag(){
   this.taskDropRow?.removeAttribute('data-task-drop')
@@ -880,6 +923,7 @@ class Planner extends HTMLElement{
   return new Set(Array.from(this.v.querySelectorAll('[data-task-fold][open]'),fold=>fold.dataset.taskFold))
  }
  refreshTaskBoards(expanded=this.expandedTaskFolds(),playSound=false){
+  if(this.inlineEditing){clearTimeout(this.taskTimer);this.taskTimer=setTimeout(()=>this.refreshTaskBoards(),1000);return}
   const now=Date.now()
   this.q('#task-boards').innerHTML=taskBoards(this.d,now,expanded)
   this.summary(playSound,now)
@@ -891,11 +935,8 @@ class Planner extends HTMLElement{
  }
  summary(playSound=false,now=Date.now()){
  const d=this.d,[lo,hi]=d.goals
- const tasks=d.tasks.filter(t=>!isFutureTask(t,now)&&!d.courses.some(c=>c.id===t.course&&(c.closed||c.hidden)))
- const segments=tasks.map(task=>{
-  const subtasks=task.sub||[]
-  return task.done?1:subtasks.length?subtasks.filter(subtask=>subtask.done).length/subtasks.length:0
- })
+ const tasks=d.tasks.filter(t=>!t.parentId&&!isFutureTask(t,now)&&!d.courses.some(c=>c.id===t.course&&(c.closed||c.hidden)))
+ const segments=tasks.map(task=>taskFraction(task,d.tasks,now))
  const total=segments.length,done=segments.filter(fill=>fill===1).length
  const filledSegments=sum(segments,fill=>fill)
  const p=total?filledSegments/total:0
@@ -1100,7 +1141,8 @@ class Planner extends HTMLElement{
    reveal.hidden=reveal.disabled=controls.show.value!=='later'
   }
   if(task)form.querySelector('[data-act="delete-task"]').onclick=()=>{
-   if(!confirm('Delete this task and its subtasks?'))return
+   if(!confirm('Delete this task and its checklist? Nested full tasks will be moved back to the top level.'))return
+   for(const child of this.d.tasks)if(child.parentId===task.id)delete child.parentId;
    this.d.tasks.splice(index,1)
    if(task.remoteKey&&!(this.d.dismissed||[]).includes(task.remoteKey))(this.d.dismissed??=[]).push(task.remoteKey)
    this.q('dialog').close()
@@ -1227,14 +1269,14 @@ class Planner extends HTMLElement{
   const pending=this.q('#onq-pending')
   if(pending)pending.innerHTML=this.pendingOnqMarkup()
   if(!this.d.onqAutoBinding){this.q('#msg').textContent='Daymark Sync snapshot ready. Open Daymark Sync to approve automatic imports.';return 'approval'}
-  if(this.q('dialog')?.open||this.v.activeElement?.matches('input,textarea,select')){this.q('#msg').textContent='Daymark Sync: update queued until you finish editing.';return 'deferred'}this.applyAutoOnq(s);return 'applied'}
+  if(this.inlineEditing||this.q('dialog')?.open||this.v.activeElement?.matches('input,textarea,select')){this.q('#msg').textContent='Daymark Sync: update queued until you finish editing.';return 'deferred'}this.applyAutoOnq(s);return 'applied'}
  applyAutoOnq(s){const next=this.d.demo?prefs({courses:[],tasks:[],goals:this.d.goals,dark:this.d.dark,theme:this.d.theme,avatar:this.d.avatar,themeSounds:this.d.themeSounds,calendarFilters:this.d.calendarFilters,taskOrders:this.d.taskOrders}):structuredClone(this.d);const r=mergeAutoOnq(next,s);this.d=prefs(next);this.pendingOnq=null;this.commit();this.q('#msg').textContent=`onQ checked ${s.courses.length} courses · ${r.tasks} tasks added · ${r.confirmed} confirmed submissions · ${r.marks} matched grades. ${s.issues.length?s.issues.length+' notices in Daymark Sync.':''}`}
  pendingOnqMarkup(){
   const s=this.pendingOnq,d=this.d
   return s?`<p><b>${s.courses.length} course(s) ready:</b> ${s.courses.map(c=>esc(c.code)).join(', ')}. ${d.onqAutoBinding?'Apply pending update.':'Approve this extension profile once to allow subsequent automatic imports.'}</p>${btn('auto-onq-apply',d.onqAutoBinding?'Apply update':'Approve automatic imports','primary')}`:''
  }
  autoOnqMenu(){const d=this.d;const link=(x)=>x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer" style="color:var(--purple)">${esc(x.name)}</a>`:esc(x.name);const details=d.courses.filter(c=>c.onqDetails).map(c=>`<details><summary>${esc(c.code)} · synced records</summary><h3>Announcements</h3>${(c.onqDetails.announcements||[]).map(x=>`<p>${link(x)}</p>`).join('')||'<p class="quiet">None captured</p>'}<h3>Course documents</h3>${(c.onqDetails.documents||[]).map(x=>`<p>${link(x)}</p>`).join('')||'<p class="quiet">None captured</p>'}<h3>Released grades / displayed weights</h3>${(c.onqDetails.grades||[]).map(x=>`<div class="flex between"><span>${esc(x.name)}</span><small>${x.grade===null?'Not graded':fmt(x.grade)+'%'}${x.weightText?' · '+esc(x.weightText):''}</small></div>`).join('')||'<p class="quiet">None captured</p>'}${(c.onqDetails.grades||[]).some(x=>x.weight!==null)?`<button data-act="onq-grade-weights" data-idx="${d.courses.indexOf(c)}">Review captured weights</button>`:''}<p class="quiet">New released grades are added as excluded rows until you verify their weights. Existing manual marks are preserved. Verify weight categories in onQ.</p></details>`).join('');
- const setup=this.hosted&&!d.onqAutoBinding?`<p><a href="/downloads/Daymark-Sync-v0.2.1.zip" download>Download Daymark Sync for Chrome</a></p>
+ const setup=this.hosted&&!d.onqAutoBinding?`<p><a href="/downloads/Daymark-Sync-v0.2.2.zip" download>Download Daymark Sync for Chrome</a></p>
  <ol><li>Unzip the download. In <b>chrome://extensions</b>, turn on Developer mode and choose <b>Load unpacked</b>. Select the <b>Daymark-Sync</b> folder.</li>
  <li>Sign in to Queen’s onQ. Open the extension, grant access, choose your courses, and enable automatic sync.</li>
  <li>Return to Daymark and approve the first import here. If the extension has a snapshot ready, select <b>Send latest snapshot</b> in its popup.</li></ol>`:''
@@ -1314,6 +1356,7 @@ class Planner extends HTMLElement{
   menu.querySelector('summary').focus()
   return this.taskEditor(+b.closest('[data-board]').dataset.board,+b.closest('[data-t]').dataset.t)
  }
+ case 'promote-task':{const task=d.tasks[+b.closest('[data-t]').dataset.t];delete task.parentId;this.refreshTaskBoards();this.updateCalendar();this.save();return}
  case 'task-up':case 'task-down':return this.moveTask(+b.closest('[data-t]').dataset.t,act==='task-up'?-1:1)
 
  case 'row':c.items.push({name:'',grade:'',weight:''});this.commit();return q('article[data-i="'+i+'"] [data-j="'+(c.items.length-1)+'"] [data-key=name]').focus()

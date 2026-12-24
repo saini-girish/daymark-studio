@@ -1,7 +1,7 @@
 FROM node:22-alpine
 WORKDIR /app
-COPY hosted.mjs server.mjs Daymark-Studio-v0.10.0.html ./
-COPY downloads/Daymark-Sync-v0.2.1.zip ./downloads/
+COPY hosted.mjs server.mjs Daymark-Studio-v0.11.0.html ./
+COPY downloads/Daymark-Sync-v0.2.2.zip ./downloads/
 ENV NODE_ENV=production
 USER node
 EXPOSE 8080

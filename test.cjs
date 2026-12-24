@@ -2,7 +2,7 @@ const fs=require('fs'),vm=require('vm'),assert=require('assert/strict')
 global.HTMLElement=class{}
 global.customElements={define(){}}
 vm.runInThisContext(fs.readFileSync('extension/progress-art.js','utf8'))
-vm.runInThisContext(fs.readFileSync('extension/daymark.js','utf8').replace('customElements.define','Object.assign(globalThis,{parse,data,calc,Planner,pdf,gradeRequirement,gradeAccent,visibleCourseOrder,parseTranscript,mergeTranscript,conflictingWeights});customElements.define'))
+vm.runInThisContext(fs.readFileSync('extension/daymark.js','utf8').replace('customElements.define','Object.assign(globalThis,{parse,data,calc,Planner,pdf,gradeRequirement,gradeAccent,visibleCourseOrder,parseTranscript,mergeTranscript,conflictingWeights,nestTask,normalizeTaskParents,taskFraction});customElements.define'))
 const sample={
  courses:[
  {id:'bio',code:'BIOL 201',name:'Cell biology',target:90,units:3,items:[
@@ -135,3 +135,14 @@ assert.deepEqual(mergeTranscript(workspace,selected),{added:0,updated:0,skipped:
 assert.deepEqual(mergeTranscript(workspace,[{code:'CHEM 112',name:'Retake',units:6,grade:'A+',term:'2027 winter'}]),{added:1,updated:0,skipped:0})
 assert.throws(()=>mergeTranscript(workspace,[{code:'CHEM 112',units:0,grade:'A+',term:''}]))
 console.log('PASS: screenshot duplicate weights, conflicts, transcript extraction, letter GPA, existing marks, repeated import and distinct-term repeat.')
+
+// Task nesting preserves complete records and blocks invalid hierarchies.
+const nestedTasks=[{id:'a',group:2,name:'Parent',sub:[{name:'Checklist',done:true}]},{id:'b',group:0,name:'Child',dueDate:'2027-01-10',remoteKey:'key',note:'note',done:false},{id:'c',group:1,name:'Another'}];
+assert.equal(nestTask(nestedTasks,'b','a'),true);
+assert.equal(nestedTasks[1].remoteKey,'key');assert.equal(nestedTasks[1].dueDate,'2027-01-10');assert.equal(nestedTasks[1].note,'note');
+assert.equal(taskFraction(nestedTasks[0],nestedTasks,Date.now()),0.5);
+assert.equal(nestTask(nestedTasks,'a','c'),false);assert.equal(nestTask(nestedTasks,'c','b'),false);assert.equal(nestTask(nestedTasks,'c','c'),false);
+nestedTasks[1].done=true;assert.equal(taskFraction(nestedTasks[0],nestedTasks,Date.now()),1);
+const restored=JSON.parse(JSON.stringify(nestedTasks));normalizeTaskParents(restored);assert.equal(restored[1].parentId,'a');
+restored.splice(0,1);normalizeTaskParents(restored);assert.equal(restored[0].parentId,undefined);
+console.log('PASS: nested task metadata, fractional progress, invalid nesting and orphan recovery');
